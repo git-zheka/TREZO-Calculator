@@ -36,11 +36,18 @@ export function dayKind(o: Order, d: string): DayKind {
 
 export const DAY_KIND_LABEL: Record<DayKind, string> = { work: "", mount: "монтаж", unmount: "демонтаж" };
 
+/** Монтаж/демонтаж, що припадають саме на цей день, — зокрема в день роботи. */
+export function setupOn(o: Order, d: string): string[] {
+  return [d === o.mountDate ? "монтаж" : "", d === o.unmountDate ? "демонтаж" : ""].filter(Boolean);
+}
+
 /** «монтаж 12 грудня · демонтаж 14 грудня» — для підписів у списках і календарі. */
 export function setupNote(o: Order): string {
+  const work = orderDates(o);
+  const when = (d: string) => (work.includes(d) ? "у день роботи" : fmtDate(d));
   return [
-    o.mountDate ? `монтаж ${fmtDate(o.mountDate)}` : "",
-    o.unmountDate ? `демонтаж ${fmtDate(o.unmountDate)}` : "",
+    o.mountDate ? `монтаж ${when(o.mountDate)}` : "",
+    o.unmountDate ? `демонтаж ${when(o.unmountDate)}` : "",
   ].filter(Boolean).join(" · ");
 }
 

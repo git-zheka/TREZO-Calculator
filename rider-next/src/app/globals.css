@@ -265,8 +265,8 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sheet .body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
 .sheet footer { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid var(--line); background: var(--surface-2); border-radius: 0 0 13px 13px; }
 .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-label.f { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--ink-2); font-weight: 500; }
-label.f > span { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+label.f, div.f { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--ink-2); font-weight: 500; }
+label.f > span, div.f > span { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .i { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font-size: 14px; width: 100%; color: var(--ink); }
 textarea.i { resize: vertical; min-height: 56px; }
 .i:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }

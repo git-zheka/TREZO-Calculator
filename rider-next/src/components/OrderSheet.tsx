@@ -59,11 +59,12 @@ export default function OrderSheet({
     // на тиждень або подовжили оренду — монтаж і демонтаж посунулись разом.
     const first = nd[0];
     const last = nd[nd.length - 1];
+    // Відступ 0 — монтаж/демонтаж у день роботи, він так і лишається в робочому дні.
     const mountDate = draft.mountDate && dates[0] && first
-      ? addDays(first, -Math.max(1, daysBetween(draft.mountDate, dates[0])))
+      ? addDays(first, -Math.max(0, daysBetween(draft.mountDate, dates[0])))
       : draft.mountDate;
     const unmountDate = draft.unmountDate && dates.length && last
-      ? addDays(last, Math.max(1, daysBetween(dates[dates.length - 1], draft.unmountDate)))
+      ? addDays(last, Math.max(0, daysBetween(dates[dates.length - 1], draft.unmountDate)))
       : draft.unmountDate;
     onChange({
       ...next,
@@ -82,19 +83,29 @@ export default function OrderSheet({
   };
 
   /**
-   * Монтаж і демонтаж в окремі дні: техніка зайнята, але оренда за ці дні
-   * не рахується. Галочка ставить їх на день до і день після — найчастіший випадок.
+   * Монтаж і демонтаж: кожен або в день роботи, або окремим днем. Окремий день
+   * займає техніку, але оренда за нього не рахується. Галочка типово ставить
+   * обидва окремо — на день до і день після; далі кожен перемикається сам.
    */
   const [setup, setSetup] = useState(Boolean(draft.mountDate || draft.unmountDate));
+  const firstDay = dates[0];
+  const lastDay = dates[dates.length - 1];
   const toggleSetup = (on: boolean) => {
     setSetup(on);
-    const first = dates[0];
-    const last = dates[dates.length - 1];
-    onChange(on && first
-      ? { ...draft, mountDate: addDays(first, -1), unmountDate: nextDay(last) }
+    onChange(on && firstDay
+      ? { ...draft, mountDate: addDays(firstDay, -1), unmountDate: nextDay(lastDay) }
       : { ...draft, mountDate: "", unmountDate: "" });
   };
-  /** Монтаж — строго до першого робочого дня, демонтаж — строго після останнього. */
+
+  type SetupMode = "none" | "same" | "apart";
+  const mountMode: SetupMode = !draft.mountDate ? "none" : firstDay && draft.mountDate >= firstDay ? "same" : "apart";
+  const unmountMode: SetupMode = !draft.unmountDate ? "none" : lastDay && draft.unmountDate <= lastDay ? "same" : "apart";
+  const pickMount = (m: SetupMode) =>
+    onChange({ ...draft, mountDate: m === "none" || !firstDay ? "" : m === "same" ? firstDay : addDays(firstDay, -1) });
+  const pickUnmount = (m: SetupMode) =>
+    onChange({ ...draft, unmountDate: m === "none" || !lastDay ? "" : m === "same" ? lastDay : nextDay(lastDay) });
+
+  /** Окремий день: монтаж — строго до першого робочого дня, демонтаж — строго після останнього. */
   const setMount = (d: string) => {
     const first = dates[0];
     onChange({ ...draft, mountDate: d && first && d >= first ? addDays(first, -1) : d });
@@ -300,36 +311,50 @@ export default function OrderSheet({
 
           <label className="check">
             <input type="checkbox" checked={setup} onChange={(e) => toggleSetup(e.target.checked)} />
-            <span>Монтаж і демонтаж в окремі дні</span>
+            <span>Монтаж і демонтаж</span>
           </label>
 
           {setup && (
             <>
-              <div className="fgrid">
-                <label className="f">
-                  <span>Монтаж</span>
+              <div className="f">
+                <span>Монтаж</span>
+                <div className="seg wide">
+                  <button aria-pressed={mountMode === "none"} onClick={() => pickMount("none")}>Немає</button>
+                  <button aria-pressed={mountMode === "same"} onClick={() => pickMount("same")}>У день роботи</button>
+                  <button aria-pressed={mountMode === "apart"} onClick={() => pickMount("apart")}>Окремий день</button>
+                </div>
+                {mountMode === "apart" && (
                   <input
                     className="i"
                     type="date"
-                    max={dates[0] ? addDays(dates[0], -1) : undefined}
+                    aria-label="День монтажу"
+                    max={firstDay ? addDays(firstDay, -1) : undefined}
                     value={draft.mountDate ?? ""}
                     onChange={(e) => setMount(e.target.value)}
                   />
-                </label>
-                <label className="f">
-                  <span>Демонтаж</span>
+                )}
+              </div>
+              <div className="f">
+                <span>Демонтаж</span>
+                <div className="seg wide">
+                  <button aria-pressed={unmountMode === "none"} onClick={() => pickUnmount("none")}>Немає</button>
+                  <button aria-pressed={unmountMode === "same"} onClick={() => pickUnmount("same")}>У день роботи</button>
+                  <button aria-pressed={unmountMode === "apart"} onClick={() => pickUnmount("apart")}>Окремий день</button>
+                </div>
+                {unmountMode === "apart" && (
                   <input
                     className="i"
                     type="date"
-                    min={dates.length ? nextDay(dates[dates.length - 1]) : undefined}
+                    aria-label="День демонтажу"
+                    min={lastDay ? nextDay(lastDay) : undefined}
                     value={draft.unmountDate ?? ""}
                     onChange={(e) => setUnmount(e.target.value)}
                   />
-                </label>
+                )}
               </div>
               <p className="hint" style={{ margin: "-4px 0 0" }}>
                 Техніка зайнята {daysWord(busyDates(draft).length)}, оренда рахується за {daysWord(dates.length)}.
-                Поле можна очистити, якщо потрібен лише монтаж або лише демонтаж.
+                Окремий день монтажу чи демонтажу займає техніку, але в суму не входить.
               </p>
             </>
           )}
@@ -485,7 +510,7 @@ export default function OrderSheet({
                 <span className="hint">
                   Разом{draft.expenses ? ` · чистими ${num(total - draft.expenses)} ₴` : ""}
                   {multiDay ? ` · техніка рахується за ${daysWord(dates.length)}, власна робота — за один` : ""}
-                  {draft.mountDate || draft.unmountDate ? " · монтаж і демонтаж у суму не входять" : ""}
+                  {mountMode === "apart" || unmountMode === "apart" ? " · окремі дні монтажу й демонтажу в суму не входять" : ""}
                 </span>
                 <span className="tv num">{num(total)} ₴</span>
               </div>

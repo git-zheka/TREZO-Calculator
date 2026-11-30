@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Order } from "@/lib/types";
-import { DAY_KIND_LABEL, busyDates, dayKind } from "@/lib/calc";
+import { DAY_KIND_LABEL, busyDates, dayKind, setupOn } from "@/lib/calc";
 import { MONTH_NOM, today } from "@/lib/format";
 
 type Mode = "busy" | "free";
@@ -42,7 +42,11 @@ export default function DatesView({ orders, onOpen }: { orders: Order[]; onOpen:
         if (!byDay.has(d)) byDay.set(d, { roles: [], lead: false, ids: [] });
         const slot = byDay.get(d)!;
         const kind = dayKind(o, d);
-        const labels = kind === "work" ? (roles.length ? roles : ["оренда"]) : [DAY_KIND_LABEL[kind]];
+        // Монтаж/демонтаж у день роботи дописується поруч: «монтаж, оренда, демонтаж».
+        const same = setupOn(o, d);
+        const labels = kind === "work"
+          ? [...same.filter((x) => x === "монтаж"), ...(roles.length ? roles : ["оренда"]), ...same.filter((x) => x === "демонтаж")]
+          : [DAY_KIND_LABEL[kind]];
         for (const r of labels) if (!slot.roles.includes(r)) slot.roles.push(r);
         if (o.status === "lead") slot.lead = true;
         slot.ids.push(o.id);

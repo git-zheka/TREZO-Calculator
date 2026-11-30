@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Gear, Order, Settings } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
-import { DAY_KIND_LABEL, busyDates, clashDays, dayKind, orderDates, orderTotal, setupNote } from "@/lib/calc";
+import { DAY_KIND_LABEL, busyDates, clashDays, dayKind, orderDates, orderTotal, setupNote, setupOn } from "@/lib/calc";
 import { DOW, MONTH_NOM, fmtDate, fmtDates, money, plural, toYmd } from "@/lib/format";
 import IcsPanel from "./IcsPanel";
 
@@ -101,15 +101,17 @@ export default function CalendarView({
               {list.slice(0, 3).map((o) => {
                 const kind = dayKind(o, key);
                 const tag = DAY_KIND_LABEL[kind];
+                // Монтаж/демонтаж у день роботи — дрібним рядком під назвою, поруч із замовником.
+                const sub = [o.clientName, ...(kind === "work" ? setupOn(o, key) : [])].filter(Boolean).join(" · ");
                 return (
                 <button
                   key={o.id}
                   className={`ev s-${o.status}${kind !== "work" ? " setup" : ""}`}
                   onClick={() => onOpen(o.id)}
-                  title={[tag, o.title, o.clientName, money(orderTotal(o), o.currency)].filter(Boolean).join(" · ")}
+                  title={[tag, o.title, sub, money(orderTotal(o), o.currency)].filter(Boolean).join(" · ")}
                 >
                   <span className="et">{tag ? `${tag}: ` : ""}{o.title || "Замовлення"}</span>
-                  {o.clientName && <span className="ec">{o.clientName}</span>}
+                  {sub && <span className="ec">{sub}</span>}
                 </button>
                 );
               })}
