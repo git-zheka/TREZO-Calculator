@@ -21,7 +21,9 @@ type Row = Record<string, unknown>;
  * Інакше драйвер робить із неї JS Date у локальній зоні процесу,
  * і toISOString() на машині за UTC зсуває день назад.
  */
-const ORDER_COLS = `id, to_char(date,'YYYY-MM-DD') as date, dates, client_id, client_name, title,
+const ORDER_COLS = `id, to_char(date,'YYYY-MM-DD') as date, dates,
+                    to_char(mount_date,'YYYY-MM-DD') as mount_date, to_char(unmount_date,'YYYY-MM-DD') as unmount_date,
+                    client_id, client_name, title,
                     kind, currency, status, expenses, notes, items`;
 const GEAR_COLS = `id, name, category, qty, to_char(purchase_date,'YYYY-MM-DD') as purchase_date,
                    purchase_price, purchase_currency, rate_uah, rate_usd, status, notes, parts, needs, sort`;
@@ -32,6 +34,8 @@ const asOrder = (r: Row): Order => ({
   // dates зберігаємо текстом у jsonb, а не масивом date — тоді драйвер не робить
   // із них JS Date і день не з'їжджає через часовий пояс процесу.
   dates: Array.isArray(r.dates) ? (r.dates as string[]).map((d) => String(d).slice(0, 10)) : [],
+  mountDate: r.mount_date ? String(r.mount_date) : "",
+  unmountDate: r.unmount_date ? String(r.unmount_date) : "",
   clientId: (r.client_id as string) ?? null,
   clientName: (r.client_name as string) ?? "",
   title: (r.title as string) ?? "",
@@ -131,11 +135,12 @@ export async function loadForIcs(token: string): Promise<Order[] | null> {
 export async function upsertOrder(o: Order) {
   const db = sql();
   await db`
-    insert into orders (id, date, dates, client_id, client_name, title, kind, currency, status, expenses, notes, items, updated_at)
-    values (${o.id}, ${o.date}, ${JSON.stringify(o.dates ?? [])}::jsonb, ${o.clientId}, ${o.clientName}, ${o.title}, ${o.kind}, ${o.currency},
+    insert into orders (id, date, dates, mount_date, unmount_date, client_id, client_name, title, kind, currency, status, expenses, notes, items, updated_at)
+    values (${o.id}, ${o.date}, ${JSON.stringify(o.dates ?? [])}::jsonb, ${o.mountDate || null}, ${o.unmountDate || null}, ${o.clientId}, ${o.clientName}, ${o.title}, ${o.kind}, ${o.currency},
             ${o.status}, ${o.expenses}, ${o.notes}, ${JSON.stringify(o.items)}::jsonb, now())
     on conflict (id) do update set
-      date = excluded.date, dates = excluded.dates, client_id = excluded.client_id, client_name = excluded.client_name,
+      date = excluded.date, dates = excluded.dates,
+      mount_date = excluded.mount_date, unmount_date = excluded.unmount_date, client_id = excluded.client_id, client_name = excluded.client_name,
       title = excluded.title, kind = excluded.kind, currency = excluded.currency,
       status = excluded.status, expenses = excluded.expenses, notes = excluded.notes,
       items = excluded.items, updated_at = now()`;

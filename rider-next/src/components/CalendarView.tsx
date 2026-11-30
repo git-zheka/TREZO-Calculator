@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Gear, Order, Settings } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
-import { clashDays, orderDates, orderTotal } from "@/lib/calc";
+import { DAY_KIND_LABEL, busyDates, clashDays, dayKind, orderDates, orderTotal, setupNote } from "@/lib/calc";
 import { DOW, MONTH_NOM, fmtDate, fmtDates, money, plural, toYmd } from "@/lib/format";
 import IcsPanel from "./IcsPanel";
 
@@ -29,10 +29,11 @@ export default function CalendarView({
   const clashes = clashDays(orders, gear);
   const todayStr = toYmd(now);
 
-  // Багатоденне замовлення лягає в кожен свій день, а не лише в перший.
+  // Багатоденне замовлення лягає в кожен свій день, а не лише в перший,
+  // разом із днями монтажу й демонтажу — техніка тоді теж зайнята.
   const byDate = new Map<string, Order[]>();
   for (const o of orders) {
-    for (const d of orderDates(o)) {
+    for (const d of busyDates(o)) {
       if (!byDate.has(d)) byDate.set(d, []);
       byDate.get(d)!.push(o);
     }
@@ -44,12 +45,12 @@ export default function CalendarView({
   };
   // У списку місяця замовлення показуємо один раз — за першим днем, що потрапив у місяць.
   const monthAll = orders
-    .filter((o) => orderDates(o).some(inMonth))
+    .filter((o) => busyDates(o).some(inMonth))
     .sort((a, b) => a.date.localeCompare(b.date));
   const busy = new Set<string>();
   for (const o of monthAll) {
     if (o.status === "cancelled") continue;
-    for (const d of orderDates(o)) if (inMonth(d)) busy.add(d);
+    for (const d of busyDates(o)) if (inMonth(d)) busy.add(d);
   }
   const busyDays = busy.size;
   let sums = 0;
@@ -97,17 +98,21 @@ export default function CalendarView({
               title={clash ? `Конфлікт: ${clashes.get(key)!.join(", ")}` : undefined}
             >
               <span className="dn">{d.getDate()}</span>
-              {list.slice(0, 3).map((o) => (
+              {list.slice(0, 3).map((o) => {
+                const kind = dayKind(o, key);
+                const tag = DAY_KIND_LABEL[kind];
+                return (
                 <button
                   key={o.id}
-                  className={`ev s-${o.status}`}
+                  className={`ev s-${o.status}${kind !== "work" ? " setup" : ""}`}
                   onClick={() => onOpen(o.id)}
-                  title={[o.title, o.clientName, money(orderTotal(o), o.currency)].filter(Boolean).join(" · ")}
+                  title={[tag, o.title, o.clientName, money(orderTotal(o), o.currency)].filter(Boolean).join(" · ")}
                 >
-                  <span className="et">{o.title || "Замовлення"}</span>
+                  <span className="et">{tag ? `${tag}: ` : ""}{o.title || "Замовлення"}</span>
                   {o.clientName && <span className="ec">{o.clientName}</span>}
                 </button>
-              ))}
+                );
+              })}
               {list.length > 3 && <span className="more">ще {list.length - 3}</span>}
             </div>
           );
@@ -145,6 +150,7 @@ export default function CalendarView({
                       <div className="mm">
                         {o.clientName || "—"}
                         {days.length > 1 && <> · {fmtDates(days)}</>}
+                        {setupNote(o) && <> · {setupNote(o)}</>}
                       </div>
                     </div>
                     <div className="ms">

@@ -2,7 +2,7 @@
 
 import type { Order, OrderStatus } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
-import { counted, orderDates, orderNet, orderTotal } from "@/lib/calc";
+import { busyDates, counted, orderDates, orderNet, orderTotal, setupNote } from "@/lib/calc";
 import { MONTHS, MONTH_NOM, daysBetween, fmtDate, fmtDates, num, ordersWord, plural, today } from "@/lib/format";
 
 export default function OrdersView({
@@ -31,7 +31,8 @@ export default function OrdersView({
   const t = today();
   // Багатоденне замовлення триває, доки не минув ОСТАННІЙ його день:
   // оренда з пʼятниці по неділю в суботу ще попереду, а не позаду.
-  const lastDay = (o: Order) => orderDates(o).slice(-1)[0] ?? o.date;
+  // Демонтаж теж входить: поки техніку не забрали, замовлення не закінчене.
+  const lastDay = (o: Order) => busyDates(o).slice(-1)[0] ?? o.date;
   const upcoming = sorted.filter((o) => lastDay(o) >= t && o.status !== "cancelled" && o.status !== "done");
   const doneOrders = orders.filter(counted);
 
@@ -129,6 +130,12 @@ export default function OrdersView({
                         <>
                           <span className="dotsep">·</span>
                           <span>{fmtDates(days)}</span>
+                        </>
+                      )}
+                      {setupNote(o) && (
+                        <>
+                          <span className="dotsep">·</span>
+                          <span>{setupNote(o)}</span>
                         </>
                       )}
                       <span className="dotsep">·</span>

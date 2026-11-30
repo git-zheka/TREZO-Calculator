@@ -74,6 +74,9 @@ create table if not exists orders (
 
 -- Кілька днів на одне замовлення: оренда екрана на вихідні — це один запис і три дати
 alter table orders add column if not exists dates jsonb not null default '[]'::jsonb;
+-- Монтаж і демонтаж в окремі дні: техніка зайнята, але оренда за них не рахується
+alter table orders add column if not exists mount_date date;
+alter table orders add column if not exists unmount_date date;
 
 create index if not exists orders_date_idx   on orders (date desc);
 create index if not exists orders_status_idx on orders (status);

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Order } from "@/lib/types";
-import { orderDates } from "@/lib/calc";
+import { DAY_KIND_LABEL, busyDates, dayKind } from "@/lib/calc";
 import { MONTH_NOM, today } from "@/lib/format";
 
 type Mode = "busy" | "free";
@@ -37,10 +37,13 @@ export default function DatesView({ orders, onOpen }: { orders: Order[]; onOpen:
       if (o.status === "lead" && !leadsBusy) continue;
       // Назви ролей із позицій; якщо робота не вписана — це чиста оренда.
       const roles = o.items.filter((i) => i.type === "service").map((i) => i.name.trim()).filter(Boolean);
-      for (const d of orderDates(o)) {
+      // Дні монтажу й демонтажу теж зайняті, але підписуються саме так, а не ролями.
+      for (const d of busyDates(o)) {
         if (!byDay.has(d)) byDay.set(d, { roles: [], lead: false, ids: [] });
         const slot = byDay.get(d)!;
-        for (const r of roles.length ? roles : ["оренда"]) if (!slot.roles.includes(r)) slot.roles.push(r);
+        const kind = dayKind(o, d);
+        const labels = kind === "work" ? (roles.length ? roles : ["оренда"]) : [DAY_KIND_LABEL[kind]];
+        for (const r of labels) if (!slot.roles.includes(r)) slot.roles.push(r);
         if (o.status === "lead") slot.lead = true;
         slot.ids.push(o.id);
       }

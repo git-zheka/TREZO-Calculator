@@ -342,6 +342,8 @@ textarea.i { resize: vertical; min-height: 56px; }
 .cal .ev.s-done { border-left-color: var(--good); }
 .cal .ev.s-lead { border-left-color: var(--warn); }
 .cal .ev.s-cancelled { border-left-color: var(--crit); opacity: .55; text-decoration: line-through; }
+/* Монтаж і демонтаж: техніка зайнята, але це не сам захід — блідіше і пунктиром */
+.cal .ev.setup { background: transparent; border-left-style: dashed; color: var(--muted); }
 .cal .more { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
 .cal .day.clash { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--crit) 55%, transparent); }
 .legend-cal { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-top: 10px; }
@@ -386,6 +388,7 @@ textarea.i { resize: vertical; min-height: 56px; }
   .cal .ev.s-done { background: var(--good); }
   .cal .ev.s-lead { background: var(--warn); }
   .cal .ev.s-cancelled { background: var(--crit); text-decoration: none; }
+  .cal .ev.setup { opacity: .45; }
   .cal .dn { align-self: center; }
   .cal .dow { padding: 6px 2px; font-size: 9.5px; text-align: center; }
   .cal-title { min-width: 0; font-size: 15px; }

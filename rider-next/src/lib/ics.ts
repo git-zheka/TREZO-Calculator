@@ -1,6 +1,6 @@
 import type { Order } from "./types";
 import { CUR, fmtDate, money, nextDay } from "./format";
-import { dateRuns, orderDates, orderTotal } from "./calc";
+import { busyDates, dateRuns, orderDates, orderTotal } from "./calc";
 import { STATUS_LABEL } from "./types";
 
 const esc = (s: string) => String(s ?? "").replace(/([,;\\])/g, "\\$1").replace(/\r?\n/g, "\\n");
@@ -47,6 +47,8 @@ export function descriptionOf(o: Order) {
     `Сума: ${money(orderTotal(o), o.currency)}`,
   ];
   if (days.length > 1) parts.push(`Днів: ${days.length} — ${days.map(fmtDate).join(", ")}`);
+  if (o.mountDate) parts.push(`Монтаж: ${fmtDate(o.mountDate)}`);
+  if (o.unmountDate) parts.push(`Демонтаж: ${fmtDate(o.unmountDate)}`);
   if (gear.length) parts.push(`Обладнання:\n${gear.join("\n")}`);
   if (svc.length) parts.push(`Робота:\n${svc.join("\n")}`);
   if (o.notes) parts.push(`Нотатки: ${o.notes}`);
@@ -68,7 +70,8 @@ export function buildIcs(orders: Order[], calendarName = "Райдер") {
   ];
   for (const o of orders) {
     if (o.status === "cancelled") continue;
-    const days = orderDates(o);
+    // Подія охоплює й монтаж із демонтажем: техніка ці дні не вільна.
+    const days = busyDates(o);
     if (!days.length) continue;
     // Дні поспіль — одна подія на весь відрізок; розкидані дати — окремі події.
     // UID мусить бути різним для кожної, інакше Google лишить тільки останню.

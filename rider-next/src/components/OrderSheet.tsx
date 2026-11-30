@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Client, Gear, Order, OrderItem, Role } from "@/lib/types";
 import { KIND_LABEL, STATUS_LABEL, isBillable, normalizeCategory } from "@/lib/types";
-import { lineTotal, orderDates, orderTotal, withDates } from "@/lib/calc";
+import { busyDates, lineTotal, orderDates, orderTotal, withDates } from "@/lib/calc";
 import { addDays, daysBetween, daysWord, fmtDate, nextDay, num } from "@/lib/format";
 import NumberField from "./NumberField";
 
@@ -53,8 +53,24 @@ export default function OrderSheet({
    */
   const setDates = (list: string[]) => {
     const next = withDates(draft, list);
-    const days = orderDates(next).length;
-    onChange({ ...next, items: next.items.map((it) => (it.type === "gear" ? { ...it, days } : it)) });
+    const nd = orderDates(next);
+    const days = nd.length;
+    // Монтаж і демонтаж тримають свій відступ від робочих днів: перенесли захід
+    // на тиждень або подовжили оренду — монтаж і демонтаж посунулись разом.
+    const first = nd[0];
+    const last = nd[nd.length - 1];
+    const mountDate = draft.mountDate && dates[0] && first
+      ? addDays(first, -Math.max(1, daysBetween(draft.mountDate, dates[0])))
+      : draft.mountDate;
+    const unmountDate = draft.unmountDate && dates.length && last
+      ? addDays(last, Math.max(1, daysBetween(dates[dates.length - 1], draft.unmountDate)))
+      : draft.unmountDate;
+    onChange({
+      ...next,
+      mountDate,
+      unmountDate,
+      items: next.items.map((it) => (it.type === "gear" ? { ...it, days } : it)),
+    });
   };
 
   /** Зсув першого дня тягне за собою решту, щоб діапазон не розривався. */
@@ -63,6 +79,29 @@ export default function OrderSheet({
     if (dates.length <= 1) return setDates([d]);
     const shift = daysBetween(dates[0], d);
     setDates(dates.map((x) => addDays(x, shift)));
+  };
+
+  /**
+   * Монтаж і демонтаж в окремі дні: техніка зайнята, але оренда за ці дні
+   * не рахується. Галочка ставить їх на день до і день після — найчастіший випадок.
+   */
+  const [setup, setSetup] = useState(Boolean(draft.mountDate || draft.unmountDate));
+  const toggleSetup = (on: boolean) => {
+    setSetup(on);
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    onChange(on && first
+      ? { ...draft, mountDate: addDays(first, -1), unmountDate: nextDay(last) }
+      : { ...draft, mountDate: "", unmountDate: "" });
+  };
+  /** Монтаж — строго до першого робочого дня, демонтаж — строго після останнього. */
+  const setMount = (d: string) => {
+    const first = dates[0];
+    onChange({ ...draft, mountDate: d && first && d >= first ? addDays(first, -1) : d });
+  };
+  const setUnmount = (d: string) => {
+    const last = dates[dates.length - 1];
+    onChange({ ...draft, unmountDate: d && last && d <= last ? nextDay(last) : d });
   };
 
   /** Кінцева дата заповнює проміжок днями поспіль; порожня — лишає один день. */
@@ -205,7 +244,7 @@ export default function OrderSheet({
 
           <div className="fgrid">
             <label className="f">
-              <span>{multi ? "Від" : "Дата"}</span>
+              <span>{multi ? "Від" : setup ? "Робочий день" : "Дата"}</span>
               <input className="i" type="date" value={dates[0] ?? ""} onChange={(e) => setStart(e.target.value)} />
             </label>
             {multi && (
@@ -256,6 +295,42 @@ export default function OrderSheet({
                   Для дат не поспіль: вихідні через тиждень, два різні заходи в одного замовника.
                 </em>
               </label>
+            </>
+          )}
+
+          <label className="check">
+            <input type="checkbox" checked={setup} onChange={(e) => toggleSetup(e.target.checked)} />
+            <span>Монтаж і демонтаж в окремі дні</span>
+          </label>
+
+          {setup && (
+            <>
+              <div className="fgrid">
+                <label className="f">
+                  <span>Монтаж</span>
+                  <input
+                    className="i"
+                    type="date"
+                    max={dates[0] ? addDays(dates[0], -1) : undefined}
+                    value={draft.mountDate ?? ""}
+                    onChange={(e) => setMount(e.target.value)}
+                  />
+                </label>
+                <label className="f">
+                  <span>Демонтаж</span>
+                  <input
+                    className="i"
+                    type="date"
+                    min={dates.length ? nextDay(dates[dates.length - 1]) : undefined}
+                    value={draft.unmountDate ?? ""}
+                    onChange={(e) => setUnmount(e.target.value)}
+                  />
+                </label>
+              </div>
+              <p className="hint" style={{ margin: "-4px 0 0" }}>
+                Техніка зайнята {daysWord(busyDates(draft).length)}, оренда рахується за {daysWord(dates.length)}.
+                Поле можна очистити, якщо потрібен лише монтаж або лише демонтаж.
+              </p>
             </>
           )}
 
@@ -410,6 +485,7 @@ export default function OrderSheet({
                 <span className="hint">
                   Разом{draft.expenses ? ` · чистими ${num(total - draft.expenses)} ₴` : ""}
                   {multiDay ? ` · техніка рахується за ${daysWord(dates.length)}, власна робота — за один` : ""}
+                  {draft.mountDate || draft.unmountDate ? " · монтаж і демонтаж у суму не входять" : ""}
                 </span>
                 <span className="tv num">{num(total)} ₴</span>
               </div>

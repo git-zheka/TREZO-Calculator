@@ -1,6 +1,6 @@
 import type { Client, Currency, Gear, Order, OrderItem, Role, Settings } from "./types";
 import { isBillable, normalizeCategory } from "./types";
-import { MONTHS, daysBetween, nextDay, today } from "./format";
+import { MONTHS, daysBetween, fmtDate, nextDay, today } from "./format";
 
 /* ---------- дати замовлення ---------- */
 
@@ -12,6 +12,36 @@ export function orderDates(o: Order): string[] {
   const list = (o.dates ?? []).filter(Boolean);
   if (!list.length) return o.date ? [o.date] : [];
   return Array.from(new Set(list)).sort();
+}
+
+/**
+ * Усі дні, коли техніка не на складі: монтаж + робочі дні + демонтаж.
+ * Саме за ними календар, «Дати» і перевірка задвоєння вважають день зайнятим.
+ * Гроші рахуються не звідси, а з orderDates — монтаж і демонтаж безкоштовні.
+ */
+export function busyDates(o: Order): string[] {
+  const list = [...orderDates(o), o.mountDate ?? "", o.unmountDate ?? ""].filter(Boolean);
+  return Array.from(new Set(list)).sort();
+}
+
+export type DayKind = "work" | "mount" | "unmount";
+
+/** Що відбувається в цей день замовлення. Робочий день перемагає, якщо дати збіглися. */
+export function dayKind(o: Order, d: string): DayKind {
+  if (orderDates(o).includes(d)) return "work";
+  if (d === o.mountDate) return "mount";
+  if (d === o.unmountDate) return "unmount";
+  return "work";
+}
+
+export const DAY_KIND_LABEL: Record<DayKind, string> = { work: "", mount: "монтаж", unmount: "демонтаж" };
+
+/** «монтаж 12 грудня · демонтаж 14 грудня» — для підписів у списках і календарі. */
+export function setupNote(o: Order): string {
+  return [
+    o.mountDate ? `монтаж ${fmtDate(o.mountDate)}` : "",
+    o.unmountDate ? `демонтаж ${fmtDate(o.unmountDate)}` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 /** Нормалізація перед записом: без повторів, за зростанням, date = перший день. */
@@ -339,8 +369,9 @@ export function clashDays(orders: Order[], gear: Gear[]): Map<string, string[]> 
   for (const o of orders) {
     if (o.status === "cancelled") continue;
     // Багатоденне замовлення тримає техніку кожен свій день, тож воно
-    // потрапляє в перевірку на кожну дату окремо.
-    for (const d of orderDates(o)) {
+    // потрапляє в перевірку на кожну дату окремо. Монтаж і демонтаж теж:
+    // змонтований екран на інший захід того дня вже не поїде.
+    for (const d of busyDates(o)) {
       if (!byDate.has(d)) byDate.set(d, []);
       byDate.get(d)!.push(o);
     }

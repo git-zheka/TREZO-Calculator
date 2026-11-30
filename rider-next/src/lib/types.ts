@@ -33,6 +33,13 @@ export type Order = {
    * Порожній список у старих записах означає один день — див. orderDates().
    */
   dates?: string[];
+  /**
+   * День монтажу і день демонтажу. Техніка в ці дні вже (ще) у замовника —
+   * у календарі й у перевірці задвоєння вони зайняті, — але оренда за них
+   * не рахується: у суму йдуть лише робочі дні з dates. Порожньо — немає.
+   */
+  mountDate?: string;
+  unmountDate?: string;
   clientId: string | null;
   clientName: string;
   title: string;
